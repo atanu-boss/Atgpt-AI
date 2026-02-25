@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Atanu AI Studio</title>
 
 <style>
@@ -12,16 +12,12 @@
 --card:#1e293b;
 --text:white;
 --accent:#22c55e;
+--border:#1f2937;
 }
-body.light{
---bg:#f1f5f9;
---panel:#ffffff;
---card:#e2e8f0;
---text:black;
-}
+
 body{
 margin:0;
-font-family:Inter,Arial;
+font-family:Inter,Arial,sans-serif;
 background:var(--bg);
 color:var(--text);
 display:flex;
@@ -29,73 +25,164 @@ height:100vh;
 overflow:hidden;
 }
 
-/* Sidebar */
+/* SIDEBAR */
 #sidebar{
-width:260px;
+width:270px;
 background:var(--panel);
-padding:12px;
-overflow:auto;
-border-right:1px solid #111;
+padding:15px;
+overflow-y:auto;
+border-right:1px solid var(--border);
+transition:.3s ease;
 }
-h3{margin-top:8px}
 
-/* Main */
+#sidebar h3{
+margin:18px 0 8px 0;
+font-size:15px;
+opacity:.8;
+}
+
+#sidebar input,
+#sidebar select,
+#sidebar textarea{
+width:100%;
+margin-bottom:8px;
+padding:8px;
+border-radius:8px;
+border:none;
+outline:none;
+}
+
+#sidebar button{
+width:100%;
+margin-bottom:6px;
+padding:8px;
+border:none;
+border-radius:8px;
+font-weight:bold;
+cursor:pointer;
+background:#334155;
+color:white;
+}
+
+/* MAIN */
 #main{
 flex:1;
 display:flex;
 flex-direction:column;
 }
 
-/* Chat */
+/* TOPBAR */
+#topbar{
+height:50px;
+display:flex;
+align-items:center;
+padding:0 15px;
+background:var(--panel);
+border-bottom:1px solid var(--border);
+}
+
+#menuBtn{
+background:none;
+border:none;
+color:white;
+font-size:20px;
+cursor:pointer;
+margin-right:10px;
+}
+
+/* CHAT */
 #chat{
 flex:1;
-overflow:auto;
+overflow-y:auto;
 padding:20px;
 display:flex;
 flex-direction:column;
-gap:10px;
+gap:12px;
 }
 
 .msg{
-padding:12px;
+padding:12px 15px;
 border-radius:12px;
 max-width:75%;
-white-space:pre-wrap;
+line-height:1.4;
+animation:fade .2s ease;
 }
-.user{background:#2563eb;align-self:flex-end}
-.ai{background:var(--card)}
 
-/* Input */
+@keyframes fade{
+from{opacity:0;transform:translateY(5px)}
+to{opacity:1;transform:translateY(0)}
+}
+
+.user{
+background:#2563eb;
+align-self:flex-end;
+}
+
+.ai{
+background:var(--card);
+align-self:flex-start;
+}
+
+/* INPUT */
 #inputArea{
 display:flex;
-gap:8px;
 padding:12px;
+gap:10px;
 background:var(--panel);
+border-top:1px solid var(--border);
 }
-input,textarea,select{
-border-radius:10px;
-border:none;
-padding:8px;
-width:100%;
-}
-button{
-border:none;
-border-radius:10px;
-padding:8px 12px;
-font-weight:bold;
-cursor:pointer;
-}
-.send{background:var(--accent);color:white}
-.small{font-size:12px;opacity:.7}
 
-.loader{
-width:18px;height:18px;
-border:3px solid #888;
-border-top:3px solid var(--accent);
-border-radius:50%;
-animation:spin 1s linear infinite;
+#msg{
+flex:1;
+padding:10px;
+border-radius:10px;
+border:none;
+outline:none;
 }
-@keyframes spin{100%{transform:rotate(360deg)}}
+
+.actionBtn{
+padding:10px 14px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+font-weight:bold;
+background:var(--accent);
+color:white;
+}
+
+/* VOICE INDICATOR */
+#voiceIndicator{
+position:absolute;
+bottom:80px;
+right:20px;
+width:18px;
+height:18px;
+border-radius:50%;
+background:red;
+display:none;
+animation:pulse 1s infinite;
+}
+
+@keyframes pulse{
+0%{transform:scale(1);opacity:.7}
+50%{transform:scale(1.3);opacity:1}
+100%{transform:scale(1);opacity:.7}
+}
+
+/* MOBILE */
+@media(max-width:900px){
+#sidebar{
+position:absolute;
+left:0;
+top:0;
+height:100%;
+z-index:10;
+transform:translateX(-100%);
+}
+#sidebar.open{
+transform:translateX(0);
+}
+}
 </style>
 </head>
 
@@ -103,14 +190,155 @@ animation:spin 1s linear infinite;
 
 <div id="sidebar">
 <h3>🔑 API</h3>
-<input type="password" id="key" placeholder="OpenAI key"/>
-<button onclick="saveKey()">Save</button>
+<input type="password" id="key" placeholder="OpenAI API key">
+<button onclick="saveKey()">Save Key</button>
 
 <h3>🤖 Model</h3>
 <select id="model">
 <option value="gpt-4o-mini">Fast</option>
 <option value="gpt-4o">Smart</option>
 </select>
+
+<h3>🎛 Controls</h3>
+<input type="number" id="temp" value="0.7" step="0.1" placeholder="Temperature">
+<input type="number" id="tokens" value="800" placeholder="Max Tokens">
+
+<h3>🧠 Personality</h3>
+<textarea id="system" rows="4">You are an advanced helpful AI assistant.</textarea>
+
+<h3>⚙ Tools</h3>
+<button onclick="clearChat()">Clear Chat</button>
+<button onclick="exportChat()">Export Chat</button>
+</div>
+
+<div id="main">
+
+<div id="topbar">
+<button id="menuBtn" onclick="toggleSidebar()">☰</button>
+<strong>Atanu AI Studio</strong>
+</div>
+
+<div id="chat"></div>
+
+<div id="inputArea">
+<input id="msg" placeholder="Type your message...">
+<button class="actionBtn" onclick="voice()">🎤</button>
+<button class="actionBtn" onclick="send()">Send</button>
+</div>
+
+</div>
+
+<div id="voiceIndicator"></div>
+
+<script>
+const chat=document.getElementById("chat");
+const input=document.getElementById("msg");
+const sidebar=document.getElementById("sidebar");
+const voiceIndicator=document.getElementById("voiceIndicator");
+
+let history=[];
+
+function toggleSidebar(){
+sidebar.classList.toggle("open");
+}
+
+function saveKey(){
+localStorage.setItem("openai_key",document.getElementById("key").value);
+alert("Saved");
+}
+
+function getKey(){
+return localStorage.getItem("openai_key");
+}
+
+function add(text,role){
+const d=document.createElement("div");
+d.className="msg "+role;
+d.innerText=text;
+chat.appendChild(d);
+chat.scrollTop=chat.scrollHeight;
+}
+
+function clearChat(){
+history=[];
+chat.innerHTML="";
+}
+
+function exportChat(){
+const blob=new Blob([JSON.stringify(history,null,2)]);
+const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="chat.json";
+a.click();
+}
+
+async function send(){
+const text=input.value.trim();
+if(!text)return;
+const key=getKey();
+if(!key){alert("Enter API key");return;}
+
+add(text,"user");
+input.value="";
+history.push({role:"user",content:text});
+
+add("Thinking...","ai");
+
+try{
+const res=await fetch("https://api.openai.com/v1/chat/completions",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+key
+},
+body:JSON.stringify({
+model:document.getElementById("model").value,
+messages:[
+{role:"system",content:document.getElementById("system").value},
+...history
+],
+temperature:Number(document.getElementById("temp").value),
+max_tokens:Number(document.getElementById("tokens").value)
+})
+});
+
+const data=await res.json();
+chat.removeChild(chat.lastChild);
+
+const reply=data.choices[0].message.content;
+history.push({role:"assistant",content:reply});
+add(reply,"ai");
+speak(reply);
+
+}catch{
+chat.removeChild(chat.lastChild);
+add("Error connecting to API","ai");
+}
+}
+
+function voice(){
+voiceIndicator.style.display="block";
+const r=new(window.SpeechRecognition||window.webkitSpeechRecognition)();
+r.start();
+r.onresult=e=>{
+voiceIndicator.style.display="none";
+input.value=e.results[0][0].transcript;
+send();
+};
+r.onerror=()=>voiceIndicator.style.display="none";
+}
+
+function speak(t){
+speechSynthesis.speak(new SpeechSynthesisUtterance(t));
+}
+
+input.addEventListener("keydown",e=>{
+if(e.key==="Enter")send();
+});
+</script>
+
+</body>
+</html></select>
 
 <h3>🎛 Controls</h3>
 <label class="small">Temperature</label>
