@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Atanu AI Studio</title>
+
+<style>
+:root{
+--bg:#0f172a;
+--panel:#020617;
+--card:#1e293b;
+--text:white;
+--accent:#22c55e;
+}
+body.light{
+--bg:#f1f5f9;
+--panel:#ffffff;
+--card:#e2e8f0;
+--text:black;
+}
+body{
+margin:0;
+font-family:Inter,Arial;
+background:var(--bg);
+color:var(--text);
+display:flex;
+height:100vh;
+overflow:hidden;
+}
+
+/* Sidebar */
+#sidebar{
+width:260px;
+background:var(--panel);
+padding:12px;
+overflow:auto;
+border-right:1px solid #111;
+}
+h3{margin-top:8px}
+
+/* Main */
+#main{
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+/* Chat */
+#chat{
+flex:1;
+overflow:auto;
+padding:20px;
+display:flex;
+flex-direction:column;
+gap:10px;
+}
+
+.msg{
+padding:12px;
+border-radius:12px;
+max-width:75%;
+white-space:pre-wrap;
+}
+.user{background:#2563eb;align-self:flex-end}
+.ai{background:var(--card)}
+
+/* Input */
+#inputArea{
+display:flex;
+gap:8px;
+padding:12px;
+background:var(--panel);
+}
+input,textarea,select{
+border-radius:10px;
+border:none;
+padding:8px;
+width:100%;
+}
+button{
+border:none;
+border-radius:10px;
+padding:8px 12px;
+font-weight:bold;
+cursor:pointer;
+}
+.send{background:var(--accent);color:white}
+.small{font-size:12px;opacity:.7}
+
+.loader{
+width:18px;height:18px;
+border:3px solid #888;
+border-top:3px solid var(--accent);
+border-radius:50%;
+animation:spin 1s linear infinite;
+}
+@keyframes spin{100%{transform:rotate(360deg)}}
+</style>
+</head>
+
+<body>
+
+<div id="sidebar">
+<h3>🔑 API</h3>
+<input type="password" id="key" placeholder="OpenAI key"/>
+<button onclick="saveKey()">Save</button>
+
+<h3>🤖 Model</h3>
+<select id="model">
+<option value="gpt-4o-mini">Fast</option>
+<option value="gpt-4o">Smart</option>
+</select>
+
+<h3>🎛 Controls</h3>
+<label class="small">Temperature</label>
+<input type="number" id="temp" step="0.1" value="0.7"/>
+
+<label class="small">Max tokens</label>
+<input type="number" id="tokens" value="800"/>
+
+<h3>🧠 Personality</h3>
+<textarea id="system" rows="4">You are an advanced helpful AI assistant.</textarea>
+
+<h3>🧩 Tools</h3>
+<button onclick="toggleAgent()">Agent Mode</button>
+<button onclick="exportChat()">Export Chat</button>
+<button onclick="clearChat()">Clear</button>
+<button onclick="toggleTheme()">Theme</button>
+
+<h3>📂 File</h3>
+<input type="file" id="file"/>
+</div>
+
+<div id="main">
+<div id="chat"></div>
+
+<div id="inputArea">
+<input id="msg" placeholder="Ask anything..."/>
+<button onclick="voice()">🎤</button>
+<button class="send" onclick="send()">Send</button>
+</div>
+</div>
+
+<script>
+const chat=document.getElementById("chat");
+const input=document.getElementById("msg");
+let history=[];
+let agent=false;
+
+function saveKey(){
+localStorage.setItem("openai_key",document.getElementById("key").value);
+alert("Saved");
+}
+function getKey(){return localStorage.getItem("openai_key");}
+
+function add(text,role){
+const d=document.createElement("div");
+d.className="msg "+role;
+d.innerText=text;
+chat.appendChild(d);
+chat.scrollTop=chat.scrollHeight;
+}
+
+function clearChat(){history=[];chat.innerHTML="";}
+
+function toggleTheme(){document.body.classList.toggle("light");}
+function toggleAgent(){agent=!agent;alert("Agent mode "+agent);}
+
+function exportChat(){
+const blob=new Blob([JSON.stringify(history,null,2)]);
+const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="chat.json";
+a.click();
+}
+
+async function send(){
+const text=input.value.trim();
+if(!text)return;
+const key=getKey();
+if(!key){alert("Enter key");return;}
+
+add(text,"user");
+input.value="";
+
+history.push({role:"user",content:text});
+
+const load=document.createElement("div");
+load.className="loader";
+chat.appendChild(load);
+
+let sys=document.getElementById("system").value;
+let messages=[{role:"system",content:sys},...history];
+
+if(agent){
+messages.push({role:"system",content:"Act autonomously and plan steps."});
+}
+
+try{
+const res=await fetch("https://api.openai.com/v1/chat/completions",{
+method:"POST",
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+key
+},
+body:JSON.stringify({
+model:document.getElementById("model").value,
+messages,
+temperature:Number(document.getElementById("temp").value),
+max_tokens:Number(document.getElementById("tokens").value)
+})
+});
+
+const data=await res.json();
+load.remove();
+
+const reply=data.choices[0].message.content;
+history.push({role:"assistant",content:reply});
+type(reply);
+speak(reply);
+
+}catch(e){
+load.remove();
+add("Error","ai");
+}
+}
+
+function type(text){
+const d=document.createElement("div");
+d.className="msg ai";
+chat.appendChild(d);
+let i=0;
+const t=setInterval(()=>{
+d.innerText=text.slice(0,i++);
+chat.scrollTop=chat.scrollHeight;
+if(i>text.length)clearInterval(t);
+},10);
+}
+
+function voice(){
+const r=new(window.SpeechRecognition||window.webkitSpeechRecognition)();
+r.start();
+r.onresult=e=>{
+input.value=e.results[0][0].transcript;
+send();
+};
+}
+
+function speak(t){
+speechSynthesis.speak(new SpeechSynthesisUtterance(t));
+}
+
+/* File upload -> text */
+document.getElementById("file").addEventListener("change",async e=>{
+const f=e.target.files[0];
+if(!f)return;
+const text=await f.text();
+input.value="Analyze this file:\n"+text.slice(0,5000);
+});
+
+input.addEventListener("keydown",e=>{
+if(e.key==="Enter")send();
+});
+</script>
+
+</body>
+</html>
